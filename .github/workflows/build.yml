@@ -24,7 +24,7 @@ on:
       sublevel:
         required: true
         type: string
-      os_patch_level:
+      ack_release_month:
         required: true
         type: string
       variant:
@@ -78,10 +78,18 @@ on:
         required: false
         type: string
         default: "4k"
+      source_date_epoch:
+        description: "UTC Unix epoch captured once at workflow start"
+        required: true
+        type: string
+      build_timestamp:
+        description: "UTC build timestamp string captured once at workflow start"
+        required: true
+        type: string
 
 jobs:
   build-gki:
-    name: "${{ inputs.kernel_version }}.${{ inputs.sublevel }}-${{ inputs.android_version }}-${{ inputs.os_patch_level }} (${{ inputs.variant }})"
+    name: "${{ inputs.kernel_version }}.${{ inputs.sublevel }}-${{ inputs.android_version }}-${{ inputs.ack_release_month }} (${{ inputs.variant }})"
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -128,14 +136,15 @@ jobs:
           version: ${{ inputs.version }}
           android_version: ${{ inputs.android_version }}
           kernel_version: ${{ inputs.kernel_version }}
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
 
       - name: Initialize Config Fragment
         uses: ./.github/actions/initialize-config-fragment
-      - name: Set Build Timestamp from Kernel Commit
+      - name: Set Build Timestamp
         uses: ./.github/actions/set-build-timestamp-from-kernel-commit
         with:
-          os_patch_level: ${{ inputs.os_patch_level }}
+          source_date_epoch: ${{ inputs.source_date_epoch }}
+          build_timestamp: ${{ inputs.build_timestamp }}
       - name: Extract Sublevel and Set File Name
         id: extract
         uses: ./.github/actions/extract-sublevel-file-name
@@ -143,7 +152,7 @@ jobs:
           android_version: ${{ inputs.android_version }}
           kernel_version: ${{ inputs.kernel_version }}
           sublevel: ${{ inputs.sublevel }}
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
           variant: ${{ inputs.variant }}
           page_size: ${{ inputs.page_size }}
 
@@ -154,7 +163,7 @@ jobs:
           android_version: ${{ inputs.android_version }}
           kernel_version: ${{ inputs.kernel_version }}
           sublevel: ${{ steps.extract.outputs.sublevel }}
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
 
       - name: Reject incompatible root/SUSFS combinations
         # One step for both: these are a single guard, and splitting them only
@@ -223,7 +232,7 @@ jobs:
           version: ${{ inputs.version }}
           android_version: ${{ inputs.android_version }}
           kernel_version: ${{ inputs.kernel_version }}
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
           sublevel: ${{ steps.extract.outputs.sublevel }}
           root_flavor: ${{ inputs.root_flavor }}
 
@@ -235,7 +244,7 @@ jobs:
         if: contains(inputs.feature_set, 'NET') || inputs.feature_set == 'All'
         uses: ./.github/actions/networking
         with:
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
           version: ${{ inputs.version }}
           kernel_version: ${{ inputs.kernel_version }}
           android_version: ${{ inputs.android_version }}
@@ -249,7 +258,7 @@ jobs:
           android_version: ${{ inputs.android_version }}
           kernel_version: ${{ inputs.kernel_version }}
           sublevel: ${{ steps.extract.outputs.sublevel }}
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
           droidspaces_commit: ${{ inputs.droidspaces_commit }}
 
       - name: USB Arsenal Patches
@@ -402,7 +411,7 @@ jobs:
         uses: ./.github/actions/abi-gate
         with:
           version: ${{ inputs.version }}
-          date: ${{ inputs.os_patch_level }}
+          date: ${{ inputs.ack_release_month }}
 
       - name: Extract the built .config
         if: always()
@@ -420,7 +429,7 @@ jobs:
           kernel_version: ${{ inputs.kernel_version }}
           sublevel: ${{ steps.extract.outputs.sublevel }}
           android_version: ${{ inputs.android_version }}
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
           variant: ${{ inputs.variant }}
           page_size: ${{ inputs.page_size }}
           feature_set: ${{ inputs.feature_set }}
@@ -446,7 +455,7 @@ jobs:
           nomount_commit: ${{ inputs.nomount_commit }}
           android_version: ${{ inputs.android_version }}
           kernel_version: ${{ inputs.kernel_version }}
-          os_patch_level: ${{ inputs.os_patch_level }}
+          ack_release_month: ${{ inputs.ack_release_month }}
           page_size: ${{ inputs.page_size }}
           artifact_url: ${{ steps.kernel-artifact.outputs.artifact-url }}
           artifact_digest: ${{ steps.kernel-artifact.outputs.artifact-digest }}

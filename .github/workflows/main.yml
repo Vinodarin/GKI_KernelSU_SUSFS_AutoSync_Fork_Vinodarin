@@ -39,8 +39,8 @@ on:
           - 6.12.x-android16
           - 6.18.x-android17
         default: All
-      os_patch_level:
-        description: "Patch date (YYYY-MM), kernel sublevel, lts, or All (no filter)"
+      ack_release_month:
+        description: "ACK release branch month (YYYY-MM), kernel sublevel, lts, or All (no filter); selects the Android Common Kernel branch, not the device security patch level"
         required: true
         type: string
         default: All
@@ -173,8 +173,28 @@ jobs:
       droidspaces_commit: ${{ steps.resolve.outputs.droidspaces_commit }}
       feature_set: ${{ steps.features.outputs.feature_set }}
       manager_list: ${{ steps.manager.outputs.manager_list }}
+      source_date_epoch: ${{ steps.timestamp.outputs.source_date_epoch }}
+      build_timestamp: ${{ steps.timestamp.outputs.build_timestamp }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Capture build timestamp
+        id: timestamp
+        shell: bash
+        env:
+          RUN_STARTED_AT: ${{ github.run_started_at }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RUN_STARTED_AT" ]; then
+            SOURCE_DATE_EPOCH="$(date -u -d "$RUN_STARTED_AT" +%s)"
+          else
+            SOURCE_DATE_EPOCH="$(date -u +%s)"
+          fi
+          BUILD_TIMESTAMP="$(date -u -d "@$SOURCE_DATE_EPOCH" '+%a %b %d %H:%M:%S UTC %Y')"
+          echo "source_date_epoch=$SOURCE_DATE_EPOCH" >> "$GITHUB_OUTPUT"
+          echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
+          echo "Build timestamp captured at workflow start: $BUILD_TIMESTAMP (epoch: $SOURCE_DATE_EPOCH)"
+
+      - name: Checkout Repository
+        uses: actions/checkout@v7
 
       - name: Validate page size selection
         shell: bash
@@ -342,7 +362,7 @@ jobs:
           # (it can only ever run with SUSFS off — enforced below).
           KOWSU_COMMIT="$(resolve_sha https://github.com/KOWX712/KernelSU.git refs/heads/master)"
           emit kowsu_commit "$KOWSU_COMMIT"
-          if [ "$SCHED_SUSFS" = "true" ]; then
+          if [ "${{ inputs.use_susfs }}" = "true" ]; then
             NEXT_COMMIT="$(resolve_sha https://github.com/pershoot/KernelSU-Next.git refs/heads/dev-susfs)"
           else
             NEXT_COMMIT="$(resolve_sha https://github.com/KernelSU-Next/KernelSU-Next.git refs/heads/dev)"
@@ -354,7 +374,7 @@ jobs:
           # fork-only SHA with no manager CI behind it, and pairing a manager
           # from a different commit is what let a kernel reporting 33405 sit
           # next to a manager reporting 33442.
-          if [ "$SCHED_SUSFS" = "true" ]; then
+          if [ "${{ inputs.use_susfs }}" = "true" ]; then
             # Compare within the fork first: pershoot mirrors upstream dev, and
             # the path needs no owner:branch colon. Across-repo compare is the
             # fallback. curl with an explicit token on purpose -- `gh` is not
@@ -634,9 +654,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -662,9 +684,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -690,9 +714,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -718,9 +744,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -746,9 +774,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -774,9 +804,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -802,9 +834,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -834,9 +868,11 @@ jobs:
       variant: ${{ matrix.root.variant }}
       anykernel3_commit: ${{ needs.resolve-sources.outputs.anykernel3_commit }}
       droidspaces_commit: ${{ needs.resolve-sources.outputs.droidspaces_commit }}
+      source_date_epoch: ${{ needs.resolve-sources.outputs.source_date_epoch }}
+      build_timestamp: ${{ needs.resolve-sources.outputs.build_timestamp }}
       brand_name: ${{ inputs.brand_name }}
       keep_kmi: ${{ inputs.keep_kmi || false }}
-      os_patch_level: ${{ inputs.os_patch_level || 'All' }}
+      ack_release_month: ${{ inputs.ack_release_month || 'All' }}
       allow_version_mismatch: ${{ inputs.allow_version_mismatch || false }}
       page_size: ${{ inputs.page_size || '4k' }}
     secrets: inherit
@@ -849,14 +885,11 @@ jobs:
     # design: a Telegram outage must never fail a build.
     #
     # PATCH-DATE GATE (user request 2026-10-27): announce ONLY when the
-    # dispatch's Patch date is "All" (the no-filter default) or blank.
-    # Any narrowed patch date is a targeted/test build and posts nothing.
+    # dispatch's ACK release month is "All" (the no-filter default) or blank.
+    # Any narrowed release month is a targeted/test build and posts nothing.
     # GitHub string comparison is case-insensitive, so "All" matches ALL.
-    #
-    # TEMPORARILY DISABLED: all Telegram build notifications are off for now.
-    # Remove the leading "false &&" below to re-enable the existing gate.
     name: Telegram Announce
-    if: ${{ false && !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.os_patch_level == '' || inputs.os_patch_level == 'All') }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.ack_release_month == '' || inputs.ack_release_month == 'All') }}
     needs:
       - resolve-sources
       - build-android12-5-10
@@ -988,22 +1021,22 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          # Dispatch "Patch date" input. The job-level if: already gates
+          # Dispatch "ACK release month" input. The job-level if: already gates
           # non-All values; this re-checks so a future edit to that gate
           # can never leak a targeted patch-date build into the groups.
-          PATCH_LEVEL: ${{ inputs.os_patch_level }}
+          ACK_RELEASE_MONTH: ${{ inputs.ack_release_month }}
         run: |
           set -uo pipefail
           if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT" ]; then
             echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set; skipping announce."
             exit 0
           fi
-          # Patch-date gate: announce only for the no-filter build (Patch date
-          # "All", any casing, or blank). Narrowed patch dates are test builds.
-          case "$(printf '%s' "${PATCH_LEVEL:-All}" | tr '[:upper:]' '[:lower:]')" in
+          # ACK-release-month gate: announce only for the no-filter build (ACK release month
+          # "All", any casing, or blank). Narrowed release months are test builds.
+          case "$(printf '%s' "${ACK_RELEASE_MONTH:-All}" | tr '[:upper:]' '[:lower:]')" in
             all|"") : ;;
             *)
-              echo "Patch date '${PATCH_LEVEL}' is not All - targeted build, skipping Telegram announce."
+              echo "ACK release month '${ACK_RELEASE_MONTH}' is not All - targeted build, skipping Telegram announce."
               exit 0
               ;;
           esac
